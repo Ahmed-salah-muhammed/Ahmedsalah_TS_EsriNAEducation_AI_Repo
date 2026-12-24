@@ -1,0 +1,45 @@
+# Copy this file to config.toml and fill it in. config.toml is git-ignored.
+
+candidate_id = "YOUR-CANDIDATE-ID"
+timezone = "Africa/Cairo"
+portal = "https://www.arcgis.com"
+
+[agent]
+# A hosted feature layer VIEW with editing turned off. This is all the agent sees.
+# The URL ends in /FeatureServer/0
+read_url = "https://services.arcgis.com/ORG/arcgis/rest/services/CANDIDATE_trees_read_view/FeatureServer/0"
+
+[reviewer]
+# The name the log gives to decisions made on this computer. The app signs in to ArcGIS as itself,
+# not as a person, so this name is not checked.
+name = "reviewer"
+# The view the chat page saves approved changes to (updates only, no add or delete).
+# The map draws it too.
+edit_url = "https://services.arcgis.com/ORG/arcgis/rest/services/CANDIDATE_trees_review_view/FeatureServer/0"
+
+[fields]
+# left = name in the brief, right = the field name in your layer
+tree_id = "tree_id"
+species = "species"
+diameter_cm = "diameter_cm"
+condition = "condition"
+hazard = "hazard"
+district = "district"
+survey_date = "survey_date"
+# The brief's data dictionary does not name these two. Use your own names.
+hazard_details = "hazard_details"
+notes = "notes"
+
+[review_limits_cm]
+# Above this, a person should take another look. These are not biological maximums.
+"Date palm" = 100  # trunk 40-60 cm (NParks Singapore); can reach 1 m (AUB Landscape Plants)
+Neem = 90          # bole up to 90 cm (World Agroforestry, Agroforestree Database)
+Acacia = 80        # A. nilotica, 30-80 cm (FAO Ecocrop)
+Ficus = 200        # F. religiosa, 1.5-2 m (World Agroforestry). Tune for local street species.
+
+[study_area]
+# Optional. Flags points outside this box (WGS84). Remove the section to turn it off.
+# min_lon = 31.22
+# min_lat = 29.92
+# max_lon = 31.36
+# max_lat = 30.01

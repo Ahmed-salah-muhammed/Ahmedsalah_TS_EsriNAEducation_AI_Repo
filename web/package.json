@@ -1,0 +1,25 @@
+{
+  "name": "tree-review-assistant",
+  "version": "1.0.0",
+  "description": "Chat and map page for the Maadi tree review agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@arcgis/core": "^5.2.13",
+    "@arcgis/map-components": "^5.2.13",
+    "@esri/calcite-components": "^5.2.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.5"
+  }
+}

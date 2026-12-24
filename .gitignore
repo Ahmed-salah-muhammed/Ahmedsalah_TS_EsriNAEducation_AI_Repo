@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+config.toml
+data/
+
+# The keys, and any copy or backup of that file.
+.env
+.env*
+!.env.example
+
+# Esri's brief is not ours to publish.
+GIS Support Analyst Technical Assessment.pdf
