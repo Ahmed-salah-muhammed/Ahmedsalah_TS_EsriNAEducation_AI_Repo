@@ -1,13 +1,19 @@
 .venv/
 __pycache__/
 .pytest_cache/
-config.toml
 data/
+
+# The real addresses of the two views, and any copy or backup of that file.
+config*.toml*
+!config.example.toml
 
 # The keys, and any copy or backup of that file.
 .env
 .env*
 !.env.example
 
+# An archive of this folder would carry .env and the log inside it.
+*.zip
+
 # Esri's brief is not ours to publish.
-GIS Support Analyst Technical Assessment.pdf
+GIS Support Analyst Technical Assessment*.pdf

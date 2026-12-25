@@ -1,4 +1,24 @@
-/* Layout only. Colours, type and spacing come from Calcite's design tokens. */
+/* Layout, written in two ways. The rules below are plain CSS. The newer parts (what the assistant did, a tool's
+   answer, the Markdown answer) use Tailwind's utility classes in their markup. Tailwind's reset is left out, so
+   Calcite and the map keep their own defaults. In both, colours, type and spacing are Calcite's design tokens. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Calcite's tokens under the short names the utility classes use: text-ink-3, border-line, bg-paper-2. */
+@theme inline {
+  --color-ink: var(--calcite-color-text-1);
+  --color-ink-2: var(--calcite-color-text-2);
+  --color-ink-3: var(--calcite-color-text-3);
+  --color-line: var(--calcite-color-border-3);
+  --color-paper: var(--calcite-color-foreground-1);
+  --color-paper-2: var(--calcite-color-foreground-2);
+  --color-brand: var(--calcite-color-brand);
+  --color-danger: var(--calcite-color-status-danger);
+  --font-mono: var(--calcite-font-family-code);
+  --radius-sm: var(--calcite-corner-radius-round);
+}
+
 html,
 body,
 #root {
@@ -37,12 +57,18 @@ body {
   position: absolute;
   inset-inline: var(--calcite-spacing-md);
   inset-block-end: var(--calcite-spacing-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--calcite-spacing-sm);
 }
 
 /* --- chat --------------------------------------------------------------- */
 .mcp-switch {
   --calcite-label-margin-bottom: 0;
-  padding-inline: var(--calcite-spacing-md);
+  display: flex;
+  align-items: center;
+  gap: var(--calcite-spacing-xs);
+  padding-inline: var(--calcite-spacing-sm) var(--calcite-spacing-md);
 }
 
 .chat {
@@ -50,6 +76,142 @@ body {
   flex-direction: column;
   gap: var(--calcite-spacing-md);
   padding: var(--calcite-spacing-md);
+}
+
+/* --- the window about MCP ----------------------------------------------- */
+.mcp {
+  font-size: var(--calcite-font-size--1);
+}
+
+.mcp p {
+  margin: var(--calcite-spacing-xs) 0 0;
+  color: var(--calcite-color-text-2);
+}
+
+.mcp__state {
+  padding-block-end: var(--calcite-spacing-md);
+}
+
+.mcp__state p,
+.mcp .mcp__note,
+.mcp .tool__inputs {
+  font-size: var(--calcite-font-size--2);
+  color: var(--calcite-color-text-3);
+}
+
+.mcp__steps {
+  margin: var(--calcite-spacing-sm) 0;
+  padding-inline-start: var(--calcite-spacing-xl);
+  color: var(--calcite-color-text-2);
+}
+
+.tool {
+  padding-block: var(--calcite-spacing-sm);
+  overflow-wrap: anywhere;
+}
+
+.tool:first-child {
+  padding-block-start: 0;
+}
+
+.tool + .tool {
+  border-block-start: 1px solid var(--calcite-color-border-3);
+}
+
+.tool__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--calcite-spacing-sm);
+}
+
+.tool code {
+  padding: 1px var(--calcite-spacing-xs);
+  border: 1px solid var(--calcite-color-border-2);
+  background: var(--calcite-color-foreground-2);
+  font-size: var(--calcite-font-size--1);
+  color: var(--calcite-color-text-1);
+}
+
+/* The picture is drawn like the flow diagrams in Esri's developer documentation: dark outlines, one violet
+   accent, and arrows that fade in. Those two colours belong to that style, so they are not Calcite tokens. */
+.arch {
+  --arch-line: #4c4c4c;
+  --arch-accent: #974dff;
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+.arch text {
+  text-anchor: middle;
+  font-size: 11px;
+  fill: var(--calcite-color-text-3);
+}
+
+.arch .arch__name {
+  font-size: 13px;
+  font-weight: var(--calcite-font-weight-bold);
+  fill: var(--calcite-color-text-1);
+}
+
+.arch__part rect {
+  fill: var(--calcite-color-foreground-1);
+  stroke: var(--arch-line);
+  stroke-width: 2;
+}
+
+.arch__part--focus rect {
+  fill: rgb(151 77 255 / 10%);
+  stroke: var(--arch-accent);
+}
+
+.arch .arch__part--focus .arch__name {
+  fill: var(--arch-accent);
+}
+
+.arch stop {
+  stop-color: var(--arch-accent);
+}
+
+.arch__disc circle {
+  fill: var(--arch-line);
+}
+
+.arch .arch__disc text {
+  font-weight: var(--calcite-font-weight-bold);
+  fill: var(--calcite-color-text-inverse);
+}
+
+.arch .arch__label {
+  text-anchor: start;
+  font-weight: var(--calcite-font-weight-medium);
+  fill: var(--calcite-color-text-2);
+}
+
+.arch .arch__label--end {
+  text-anchor: end;
+}
+
+.arch__group {
+  fill: none;
+  stroke: var(--arch-line);
+  stroke-width: 2;
+}
+
+.arch__view {
+  fill: rgb(190 142 255 / 25%);
+}
+
+.arch__cover {
+  fill: var(--calcite-color-foreground-1);
+}
+
+/* MCP is off: what the model reaches through its tools is out of focus. */
+.arch__idle {
+  filter: grayscale(1);
+  opacity: 0.35;
 }
 
 .chat__note {
@@ -101,72 +263,6 @@ body {
 
 .bubble--assistant > :last-child {
   margin-block-end: 0;
-}
-
-.bubble--assistant table {
-  border-collapse: collapse;
-  display: block;
-  overflow-x: auto;
-}
-
-.bubble--assistant th,
-.bubble--assistant td {
-  padding: var(--calcite-spacing-xs) var(--calcite-spacing-sm);
-  border-bottom: 1px solid var(--calcite-color-border-2);
-  text-align: start;
-  vertical-align: top;
-}
-
-/* --- steps -------------------------------------------------------------- */
-.steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--calcite-spacing-sm);
-  font-size: var(--calcite-font-size--2);
-}
-
-.step {
-  display: flex;
-  gap: var(--calcite-spacing-sm);
-  align-items: flex-start;
-}
-
-.step calcite-icon {
-  flex: none;
-  color: var(--calcite-color-text-3);
-}
-
-.step--thought {
-  color: var(--calcite-color-text-2);
-  font-style: italic;
-}
-
-.step__body {
-  min-width: 0;
-  flex: 1;
-}
-
-.step__arguments {
-  margin-inline-start: var(--calcite-spacing-sm);
-  color: var(--calcite-color-text-3);
-  overflow-wrap: anywhere;
-}
-
-.step__failed {
-  color: var(--calcite-color-status-danger);
-}
-
-.step pre {
-  margin: var(--calcite-spacing-xs) 0 0;
-  max-height: 12rem;
-  overflow: auto;
-  padding: var(--calcite-spacing-sm);
-  background: var(--calcite-color-foreground-2);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* --- approval card ------------------------------------------------------ */
@@ -223,24 +319,39 @@ body {
   align-items: flex-end;
 }
 
-.entry__row calcite-text-area {
+.entry__box {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.entry__box calcite-text-area {
   flex: 1;
 }
 
-/* --- map pop-up --------------------------------------------------------- */
-.popup-fields {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.popup-fields td {
-  padding: var(--calcite-spacing-xxs) var(--calcite-spacing-sm);
-  border-bottom: 1px solid var(--calcite-color-border-3);
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-
-.popup-fields td:first-child {
+/* Shown while the box offers a suggested question: the key that takes it. A click does the same. */
+.entry__take {
+  position: absolute;
+  inset-block-end: 6px;
+  inset-inline-end: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--calcite-color-border-2);
+  border-radius: 4px;
+  background: var(--calcite-color-foreground-1);
   color: var(--calcite-color-text-3);
-  white-space: nowrap;
+  font: inherit;
+  font-size: var(--calcite-font-size--2);
+  line-height: 1.5;
+  cursor: pointer;
 }
+
+.entry__take:hover {
+  color: var(--calcite-color-text-1);
+}
+
+.entry__speech {
+  display: flex;
+  align-items: center;
+}
+

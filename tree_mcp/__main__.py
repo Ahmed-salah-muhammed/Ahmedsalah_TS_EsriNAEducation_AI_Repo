@@ -1,8 +1,10 @@
-"""Run: python -m tree_agent <command>
+"""Run: python -m tree_mcp <command>
 
-  web     signs in to ArcGIS, then starts the chat and map page
-  log     prints the log and checks that no line was changed
-  server  the MCP server (the web command starts it by itself)
+  web      signs in to ArcGIS, then starts the chat and map page
+  log      prints the log and checks that no line was changed
+  server   the MCP server (the web command starts it by itself)
+  desktop  the MCP server for a desktop AI client such as Claude Desktop: the same tools, and one that saves
+           a proposal after you confirm it in a window
 """
 import csv
 import getpass
@@ -22,7 +24,8 @@ def sign_in(config):
     With a client ID and secret in .env, the app signs in as itself. Without them, a person signs in here
     in the terminal: the password is used once and kept nowhere.
     """
-    client_id, secret = os.environ.get("ARCGIS_CLIENT_ID"), os.environ.get("ARCGIS_CLIENT_SECRET")
+    # Taken out of the environment as they are read, so no program this one starts can inherit them.
+    client_id, secret = os.environ.pop("ARCGIS_CLIENT_ID", ""), os.environ.pop("ARCGIS_CLIENT_SECRET", "")
     if bool(client_id) != bool(secret):
         raise SystemExit("The .env file has only one of ARCGIS_CLIENT_ID and ARCGIS_CLIENT_SECRET. Fill in both, "
                          "or leave both empty to sign in with your own account.")
@@ -44,7 +47,7 @@ def sign_in(config):
 
 def main():
     command = sys.argv[1] if len(sys.argv) == 2 else ""
-    if command not in ("web", "log", "server"):
+    if command not in ("web", "log", "server", "desktop"):
         raise SystemExit(__doc__)
     config = Config()
 
@@ -52,25 +55,52 @@ def main():
         from .server import build_server
         build_server(config).run()
 
+    elif command == "desktop":
+        from .desktop import run as run_desktop
+        run_desktop(config)
+
     elif command == "web":
         from dotenv import load_dotenv
 
         from .trees import TreeLayer
-        from .web import run
-        load_dotenv(ROOT / ".env")  # the keys live in .env, which git ignores. Only this command reads it.
+        from .web import check_port, run
+        check_port()
+        if not config.edit_url:
+            raise SystemExit("config.toml has no edit_url under [reviewer].")
+        # The keys live in .env, which git ignores. Only this command reads it, and the keys come from nowhere
+        # else: one left in the terminal is dropped first, so the key in use is the one written in the file.
+        # DEEPSEEK_URL is no key, but it says where a key is sent, so it is taken from the file only too.
+        for name in ("GEMINI_API_KEY", "DEEPSEEK_API_KEY", "DEEPSEEK_URL", "ARCGIS_CLIENT_ID",
+                     "ARCGIS_CLIENT_SECRET"):
+            os.environ.pop(name, None)
+        if not (ROOT / ".env").exists():
+            print("There is no .env file. Copy .env.example to .env and fill it in.")
+        try:
+            load_dotenv(ROOT / ".env", override=True)
+        except ValueError:  # not UTF-8: Windows PowerShell's ">" writes UTF-16
+            raise SystemExit("The .env file is not saved as UTF-8. Save it again as UTF-8.") from None
         token, reviewer, how = sign_in(config)
         try:
+            view = "read view (read_url)"
             layer = TreeLayer(ReadOnlyLayer(config.read_url, token), config)
             trees = len(layer.read())
+            view = "review view (edit_url)"
             review = ReadOnlyLayer(config.edit_url, token).info()
         except ArcGISError as problem:
-            raise SystemExit(f"Signed in {how}, but the two views could not be opened. With a client ID and secret, "
-                             f"give the credentials item access to both views. ({problem})") from None
+            raise SystemExit(f"Signed in {how}, but the {view} could not be read. {problem}\n"
+                             "If ArcGIS asks for a token or refuses access: with a client ID and secret, give the "
+                             "credentials item access to both views.") from None
         if layer.can_edit:
             raise SystemExit("Stopped: read_url accepts edits. Point it at a view with editing off.")
         print(f"Signed in to ArcGIS {how}. The read view has {trees} trees, and editing is off there.")
         if "Update" not in review.get("capabilities", ""):
             print("WARNING: the review view does not allow updates, so an approved change cannot be saved.")
+        others = (review.get("ownershipBasedAccessControlForFeatures") or {}).get("allowOthersToUpdate")
+        if others is False and how == "as the app":  # the app added none of the trees
+            print("WARNING: the review view lets editors edit only the features they added themselves, so ArcGIS "
+                  "will refuse the app's saves.\n         In ArcGIS Online, open the review view's Settings and, "
+                  "under 'What features can editors edit', allow all features.\n         Or leave the two "
+                  "ARCGIS_ lines in .env empty and sign in as yourself.")
         run(config, token, reviewer)
 
     elif command == "log":
@@ -90,7 +120,8 @@ def main():
             print(f"Newest hash: {rows[-1]['hash']}")
 
 
-try:
-    main()
-except (ArcGISError, KeyboardInterrupt) as problem:
-    raise SystemExit(f"Stopped. {problem}") from None
+if __name__ == "__main__":  # the tests import sign_in from this file, and that must start nothing
+    try:
+        main()
+    except (ArcGISError, KeyboardInterrupt) as problem:
+        raise SystemExit(f"Stopped. {problem}") from None

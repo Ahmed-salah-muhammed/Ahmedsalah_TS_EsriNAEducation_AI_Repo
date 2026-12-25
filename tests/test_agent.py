@@ -8,15 +8,15 @@ import anyio
 import pytest
 from mcp import Client
 
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.arcgis import (
+from tree_mcp.arcgis import (
     ArcGISError,
     ReadOnlyLayer,
     reader_token,
 )
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.config import ROOT
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.server import build_server
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.store import Store
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.trees import TreeLayer
+from tree_mcp.config import ROOT
+from tree_mcp.server import build_server
+from tree_mcp.store import Store
+from tree_mcp.trees import TreeLayer
 
 
 def call(config, *calls):
@@ -47,6 +47,20 @@ def test_tools_offer_no_way_to_edit(config):
         "propose_correction",
         "list_proposals",
     }
+
+
+def test_each_tool_says_whether_it_only_reads(config):
+    async def said():
+        async with Client(build_server(config)) as client:
+            return {
+                t.name: t.annotations.read_only_hint
+                for t in (await client.list_tools()).tools
+            }
+
+    # One tool writes, and only to the local queue. The rest only read.
+    assert [name for name, reads in anyio.run(said).items() if not reads] == [
+        "propose_correction"
+    ]
 
 
 def test_most_poor_trees_question_has_live_numbers_and_ids(config):
@@ -168,7 +182,7 @@ def test_fields_outside_the_list_are_never_read(config):
 
 
 def test_server_process_does_not_load_the_edit_code():
-    code = "import sys, tree_agent.server; print('tree_agent.editor' in sys.modules)"
+    code = "import sys, tree_mcp.server; print(bool({'tree_mcp.editor', 'tree_mcp.desktop'} & set(sys.modules)))"
     assert (
         subprocess.run(
             [sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True
@@ -176,7 +190,7 @@ def test_server_process_does_not_load_the_edit_code():
         == "False"
     )
     for name in ("server", "arcgis", "trees", "checks", "store"):
-        assert "applyEdits" not in (ROOT / "tree_agent" / f"{name}.py").read_text(
+        assert "applyEdits" not in (ROOT / "tree_mcp" / f"{name}.py").read_text(
             encoding="utf-8"
         )
 
@@ -187,7 +201,7 @@ def test_server_starts_over_stdio_as_the_web_server_starts_it(config, tmp_path):
     async def go():
         server = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "tree_agent", "server"],
+            args=["-m", "tree_mcp", "server"],
             env={
                 "PYTHONPATH": str(ROOT),
                 "TREE_AGENT_CONFIG": str(config.path),

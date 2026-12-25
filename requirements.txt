@@ -2,4 +2,5 @@ mcp>=2.3,<3
 requests>=2.32
 tzdata
 google-genai>=3.12,<4
-python-dotenv>=1.0
+httpx2>=2.10
+python-dotenv>=1.2.3

@@ -1,25 +1,36 @@
 // The question the assistant cannot answer itself: save this change or not?
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { decide } from "./api";
 
 function show(value) {
   return value === null || value === undefined || value === "" ? "empty" : String(value);
 }
 
-/** card: { id, needsEvidence, proposal: { id, tree_id, field, current_value, proposed_value, reason } } */
-export default function ApprovalCard({ card }) {
+/**
+ * card: { id, needsEvidence, proposal: { id, tree_id, field, current_value, proposed_value, reason } }
+ * onDecided: called with the server's words once it has answered the decision.
+ */
+export default function ApprovalCard({ card, onDecided }) {
   const proposal = card.proposal;
   const [value, setValue] = useState(show(proposal.proposed_value));
   const [evidence, setEvidence] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  // The buttons wake up a second after the card appears. Without this, a double click on one card would also
+  // answer the card that takes its place, unread.
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setAwake(true), 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function answer(accept) {
     setBusy(true);
     setProblem("");
     try {
       // On Approve the server saves this one field and checks it. The chat then replaces this card with the outcome.
-      await decide(card.id, { accept, value, evidence });
+      const outcome = await decide(card.id, { accept, value, evidence });
+      onDecided?.(outcome.message);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setBusy(false);
@@ -77,10 +88,10 @@ export default function ApprovalCard({ card }) {
         </calcite-notice>
       )}
       <div slot="footer-end" className="approval__buttons">
-        <calcite-button appearance="outline" kind="danger" disabled={busy} onClick={() => void answer(false)}>
+        <calcite-button appearance="outline" kind="danger" disabled={busy || !awake} onClick={() => void answer(false)}>
           Decline
         </calcite-button>
-        <calcite-button kind="brand" loading={busy} disabled={busy} onClick={() => void answer(true)}>
+        <calcite-button kind="brand" loading={busy} disabled={busy || !awake} onClick={() => void answer(true)}>
           Approve and save
         </calcite-button>
       </div>

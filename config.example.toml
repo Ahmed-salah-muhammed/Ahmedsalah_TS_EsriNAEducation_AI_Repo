@@ -10,12 +10,23 @@ portal = "https://www.arcgis.com"
 read_url = "https://services.arcgis.com/ORG/arcgis/rest/services/CANDIDATE_trees_read_view/FeatureServer/0"
 
 [reviewer]
-# The name the log gives to decisions made on this computer. The app signs in to ArcGIS as itself,
-# not as a person, so this name is not checked.
+# Used when the app signs in with a client ID and secret: the name the log gives to decisions. Nobody checks it.
+# When a person signs in instead, the log holds their ArcGIS username.
 name = "reviewer"
-# The view the chat page saves approved changes to (updates only, no add or delete).
-# The map draws it too.
+# The view the server saves an approved change to (updates only, no add or delete).
 edit_url = "https://services.arcgis.com/ORG/arcgis/rest/services/CANDIDATE_trees_review_view/FeatureServer/0"
+
+[map]
+# Optional. The item ID of your own web map: the 32 letters and digits in its address. The page then shows that
+# map in place of its built-in one, and reads its layers through the server, which passes on reads only.
+# With a client ID and secret, give the credentials item access to the web map and to the layers in it.
+webmap = ""
+
+[page]
+# Optional. The page opens at http://127.0.0.1:8787, and the server answers its own page only, not other sites.
+# true: the address also ends in a key that is new at every start, and the server answers nothing without it.
+# Use it when other people or programs share this computer.
+key = false
 
 [fields]
 # left = name in the brief, right = the field name in your layer

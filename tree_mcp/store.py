@@ -25,6 +25,11 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def plain(word):
+    """One word of a log line as printable text, so nothing in it can move the cursor when the log is printed."""
+    return "".join(letter if letter.isprintable() else "?" for letter in str(word))[:120]
+
+
 def _hash(row):
     return hashlib.sha256(json.dumps(row, ensure_ascii=False).encode()).hexdigest()
 
@@ -51,6 +56,7 @@ class Store:
     # --- action log -------------------------------------------------------
     def log(self, actor, action, outcome, **details):
         """Add one line. Each line carries the hash of the line before, so a changed line shows up."""
+        actor, action, outcome = plain(actor), plain(action), plain(outcome)
         with self.connect() as db:
             last = db.execute("SELECT hash FROM log ORDER BY id DESC LIMIT 1").fetchone()
             row = [now(), actor, action, outcome, json.dumps(details, ensure_ascii=False, default=str),
@@ -74,17 +80,29 @@ class Store:
 
     # --- proposals --------------------------------------------------------
     def add_proposal(self, tree_id, field, current, proposed, reason):
+        """File one proposal. Returns its number, and whether it is new.
+
+        One field of one tree waits once. The same change again gives the number of the proposal that is
+        waiting, and nothing is added. Another value for that field is refused until a person has decided.
+        """
         with self.connect() as db:
-            pending = db.execute("SELECT tree_id, field FROM proposals WHERE status='pending'").fetchall()
-            if any(p["tree_id"] == tree_id and p["field"] == field for p in pending):
-                raise ValueError(f"{tree_id} already has a pending proposal for {field}.")
+            pending = db.execute("SELECT id, tree_id, field, proposed_value FROM proposals"
+                                 " WHERE status='pending'").fetchall()
+            for waiting in pending:
+                if (waiting["tree_id"], waiting["field"]) != (tree_id, field):
+                    continue
+                value = json.loads(waiting["proposed_value"])
+                if value == proposed:
+                    return waiting["id"], False
+                raise ValueError(f"{tree_id} already has proposal {waiting['id']} waiting for {field}, with the "
+                                 f"value {value}. The reviewer must decide that one first.")
             if len(pending) >= MAX_PENDING:
                 raise ValueError(f"{MAX_PENDING} proposals are waiting. A person must review some first.")
             cursor = db.execute(
                 "INSERT INTO proposals (created_at, tree_id, field, current_value, proposed_value, reason)"
                 " VALUES (?,?,?,?,?,?)",
                 [now(), tree_id, field, json.dumps(current), json.dumps(proposed), reason])
-            return cursor.lastrowid
+            return cursor.lastrowid, True
 
     def close_proposal(self, number, status, final, reviewer, evidence):
         """Record a person's decision on a pending proposal. False means it was no longer pending."""

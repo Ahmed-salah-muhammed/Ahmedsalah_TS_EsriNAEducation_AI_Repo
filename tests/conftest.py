@@ -2,15 +2,21 @@
 and the app's sign-in. No test touches the real layers, the real keys or the .env file.
 """
 
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import uvicorn
 
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tests.mock_arcgis import EDITOR, build_app
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.arcgis import app_token
-from Ahmedsalah_TS_EsriNAEducation_AI_Repo.tree_agent.config import Config
+# The tests can be started in any way and from any folder: the project folder is put on
+# the search path here.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from mock_arcgis import EDITOR, build_app  # noqa: E402
+from tree_mcp.arcgis import app_token  # noqa: E402
+from tree_mcp.config import Config  # noqa: E402
 
 CONFIG = """
 candidate_id = "TEST"

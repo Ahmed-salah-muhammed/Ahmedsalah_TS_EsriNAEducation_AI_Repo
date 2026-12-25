@@ -5,13 +5,18 @@ from urllib.parse import urlparse
 
 import requests
 
-# A person's sign-in is tied to this address, the chat page's, so the page can draw the map with it.
-# It must match PORT in web.py. The app's own sign-in is not tied to an address.
+# A person's sign-in is tied to this address: ArcGIS accepts that token only from a request that names the
+# address as its referer, and post() names it on every request. The app's own sign-in is not tied to an address.
 REFERER = "http://127.0.0.1:8787"
 
 
 class ArcGISError(Exception):
     """ArcGIS answered with an error."""
+
+
+def hide(text, token):
+    """ArcGIS's own words go on to the page, the model and the log. If they ever repeat the sign-in, it is cut."""
+    return text.replace(token, "(sign-in)") if token else text
 
 
 def post(url, params, token=None):
@@ -32,8 +37,10 @@ def post(url, params, token=None):
     # ArcGIS reports many errors inside a normal HTTP 200 answer.
     if "error" in data:
         error = data["error"]
-        detail = " ".join(str(d) for d in error.get("details") or [])
-        raise ArcGISError(f"ArcGIS error {error.get('code')}: {error.get('message', '')} {detail}".strip())
+        # ArcGIS often repeats its message in the details: it is said once.
+        detail = " ".join(str(d) for d in error.get("details") or [] if str(d) != error.get("message"))
+        said = f"ArcGIS error {error.get('code')}: {error.get('message', '')} {detail}".strip()
+        raise ArcGISError(hide(said, token))
     return data
 
 
