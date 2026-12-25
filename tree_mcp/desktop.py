@@ -34,7 +34,7 @@ HOURS = 8    # how long one sign-in lasts. The server gets a new one by itself.
 WAIT = 180   # seconds the window waits for the reviewer
 WINDOW = [sys.executable, "-m", "tree_mcp.confirm"]
 # The window is given no sign-in and no key: these are left out of what it inherits.
-KEPT_BACK = ("TREE_READ_TOKEN", "ARCGIS_CLIENT_ID", "ARCGIS_CLIENT_SECRET", "GEMINI_API_KEY", "DEEPSEEK_API_KEY")
+KEPT_BACK = ("TREE_READ_TOKEN", "ARCGIS_CLIENT_ID", "ARCGIS_CLIENT_SECRET", "GEMINI_API_KEY")
 # What the tool tells a client about itself: it changes data outside this computer. A label, not the lock.
 SAVES = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True)
 NO_ANSWER = "The reviewer did not answer. Nothing was changed, and the proposal is still waiting."

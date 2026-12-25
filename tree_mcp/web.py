@@ -114,7 +114,6 @@ def build_app(config, agent, key=None, webmap=None):
     async def status(request):
         return refuse(request) or JSONResponse({
             "candidate_id": config.candidate_id,
-            "maker": brain.maker_name(),
             "model": brain.model_name(),
             "fallback": brain.fallback_name(),  # the model that is asked when the first is busy, or ""
             "has_key": brain.has_key() or agent.model is not None,
@@ -245,7 +244,7 @@ def run(config, token, reviewer):
     port = PORT if PAGE.is_dir() else 5173
     other = f" ({brain.fallback_name()} when it is busy)" if brain.fallback_name() else ""
     address = f"http://127.0.0.1:{port}/" + (f"#{app.state.key}" if app.state.key else "")
-    print(f"\nTree review assistant, model {brain.model_name()} of {brain.maker_name()}{other}."
+    print(f"\nTree review assistant, model {brain.model_name()}{other}."
           f"\nOpen   {address}")
     if not PAGE.is_dir():
         print("       (start the page first: cd web, then npm run dev)")
@@ -256,6 +255,6 @@ def run(config, token, reviewer):
         opener.daemon = True
         opener.start()
     if not brain.has_key():
-        print("The .env file has no GEMINI_API_KEY and no DEEPSEEK_API_KEY, so the assistant cannot answer yet.")
+        print("The .env file has no GEMINI_API_KEY, so the assistant cannot answer yet.")
     print("Press Ctrl+C to stop.\n", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning", headers=HEADERS)

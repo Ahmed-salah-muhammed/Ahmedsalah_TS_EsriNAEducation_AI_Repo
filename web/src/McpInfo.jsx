@@ -58,7 +58,7 @@ function Part({ x, y, width, name, note, focus }) {
  * on: the model has its tools. When it does not, everything it reaches through them is greyed.
  * tools: how many tools the MCP server offers.
  */
-function Picture({ on, tools, maker }) {
+function Picture({ on, tools }) {
   const words =
     "The page talks to the web server. The web server talks to the model and to the MCP server. " +
     "The MCP server reads the read view in ArcGIS Online. Only after Approve, the web server saves to the review view.";
@@ -76,7 +76,7 @@ function Picture({ on, tools, maker }) {
       </defs>
 
       <Part x={20} y={10} width={180} name="The page" note="chat + map" />
-      <Part x={240} y={10} width={180} name={maker} note="the model" />
+      <Part x={240} y={10} width={180} name="Gemini" note="the model" />
       <Arrow x={98} from={66} to={124} />
       <Arrow x={122} from={124} to={66} />
       <Disc x={148} y={95} step={1} />
@@ -185,7 +185,7 @@ export default function McpInfo({ status, on }) {
       </div>
 
       <calcite-block heading="Architecture" description="Five parts, four steps" collapsible expanded>
-        <Picture on={connected && on} tools={tools.length} maker={status.maker ?? "Gemini"} />
+        <Picture on={connected && on} tools={tools.length} />
         <ol className="mcp__steps">
           {STEPS.map((step) => (
             <li key={step}>{step}</li>

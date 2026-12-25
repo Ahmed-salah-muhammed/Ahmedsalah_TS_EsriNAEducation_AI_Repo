@@ -373,7 +373,7 @@ export default function Chat({ status, onShow, onStyle, onSaved }) {
       <div className="chat">
         {!status.has_key && (
           <calcite-notice open kind="warning" icon scale="s" width="full">
-            <div slot="message">The .env file has no GEMINI_API_KEY and no DEEPSEEK_API_KEY.</div>
+            <div slot="message">The .env file has no GEMINI_API_KEY.</div>
           </calcite-notice>
         )}
         {status.mcp.error && (

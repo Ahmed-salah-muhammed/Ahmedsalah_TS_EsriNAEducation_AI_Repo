@@ -268,7 +268,7 @@ class Agent:
         asked = {}
         try:
             if self.model is None:
-                self.model = brain.make()
+                self.model = brain.GeminiBrain()
             for part in range(1, MAX_STEPS + 1):  # part: which of the model's answers to this question it is
                 reply, offered = None, Suggestion()
                 async with aclosing(self._think(history, tools, RULES if connected else NO_TOOLS)) as pieces:

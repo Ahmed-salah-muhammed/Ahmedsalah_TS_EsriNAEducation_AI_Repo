@@ -9,7 +9,7 @@ Built for Part 4 (the AI bonus) of the GIS Support Analyst Technical Assessment,
 written with the help of an AI assistant, which the brief allows for this part.
 
 **Stack:** Python with the MCP SDK · React, Vite, Calcite and the ArcGIS Maps SDK for JavaScript · SQLite ·
-Gemini or DeepSeek
+Gemini
 
 ## What it does
 
@@ -32,7 +32,7 @@ Try: "Which records look wrong, and why?" or "Colour the map by condition: good 
 ```mermaid
 flowchart LR
   P[Page<br>chat and map] <-->|questions, cards, trees| W[Web server<br>agent loop, log]
-  W <--> G[Gemini or DeepSeek]
+  W <--> G[Gemini]
   W <-->|MCP| S[MCP server<br>six tools, no edit code]
   S -->|query only| V[(Read view<br>editing off)]
   W -->|query only| V
@@ -146,8 +146,7 @@ Both example files explain every line. Two worth knowing:
 - **Your own web map.** Put its item ID in `webmap` under `[map]` in `config.toml`. The page shows it in place of
   the built-in map, read through the server. With the app's credentials, give the credentials item access to it.
 - **The model.** The app asks `gemini-3.5-flash-lite`, and `gemini-4-hydrogen` when that one is busy.
-  `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` in `.env` name other models, and with `DEEPSEEK_API_KEY` the app
-  asks DeepSeek instead.
+  `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` in `.env` name other models.
 
 ## From Claude Desktop
 
@@ -176,7 +175,7 @@ off. The same checks run around the save.
 
 ## What leaves your computer
 
-- Your questions and the tool answers go to the model's maker: Google, DeepSeek, or Anthropic from Claude
+- Your questions and the tool answers go to the model's maker: Google, or Anthropic from Claude
   Desktop. They hold tree records and the proposal queue without the reviewer's name, and never the
   ArcGIS sign-in or the keys. On the free tier of the Gemini API, Google's terms let it use the content to
   improve its products, so read your provider's terms before you use real data.
@@ -199,7 +198,7 @@ tree_mcp/
   server.py               MCP server: the six tools, no code that edits
   desktop.py, confirm.py  MCP server for Claude Desktop, and its confirmation window
   editor.py               The only code that edits the layer, with the checks around every save
-  agent.py, brain.py      The agent loop, and the calls to Gemini or DeepSeek
+  agent.py, brain.py      The agent loop, and the calls to Gemini
   web.py, webmap.py       The web server behind the page, and the read-only door to your web map
   arcgis.py, trees.py     Sign-in, a layer class that can only read, and plain tree records
   checks.py, colours.py   The rules behind find_suspect_records, and the colours of the map

@@ -17,6 +17,13 @@ from .config import ROOT, Config
 from .store import Store
 
 HOURS = 8  # how long the sign-in lasts. Start the server again for a new one.
+# What is said when a package cannot be loaded. Nearly always the command was typed in a terminal where the
+# project's environment is not active, so another Python answered, with other packages.
+OUTSIDE = ("This Python cannot run the app: {problem}\n"
+           "It is {python}, and a package is missing or too old there.\n"
+           "Use the project's own environment. In this folder, run\n"
+           "    .venv\\Scripts\\activate        (on macOS and Linux: source .venv/bin/activate)\n"
+           "and then the command again. A new environment needs: pip install -r requirements.txt")
 
 
 def sign_in(config):
@@ -70,9 +77,7 @@ def main():
             raise SystemExit("config.toml has no edit_url under [reviewer].")
         # The keys live in .env, which git ignores. Only this command reads it, and the keys come from nowhere
         # else: one left in the terminal is dropped first, so the key in use is the one written in the file.
-        # DEEPSEEK_URL is no key, but it says where a key is sent, so it is taken from the file only too.
-        for name in ("GEMINI_API_KEY", "DEEPSEEK_API_KEY", "DEEPSEEK_URL", "ARCGIS_CLIENT_ID",
-                     "ARCGIS_CLIENT_SECRET"):
+        for name in ("GEMINI_API_KEY", "ARCGIS_CLIENT_ID", "ARCGIS_CLIENT_SECRET"):
             os.environ.pop(name, None)
         if not (ROOT / ".env").exists():
             print("There is no .env file. Copy .env.example to .env and fill it in.")
@@ -126,8 +131,15 @@ def main():
             print(f"Newest hash: {rows[-1]['hash']}")
 
 
-if __name__ == "__main__":  # the tests import sign_in from this file, and that must start nothing
+def start():
+    """Run the command. A package this Python lacks, or a stopped sign-in, ends with a sentence and no traceback."""
     try:
         main()
+    except ImportError as problem:
+        raise SystemExit(OUTSIDE.format(problem=problem, python=sys.executable)) from None
     except (ArcGISError, KeyboardInterrupt) as problem:
         raise SystemExit(f"Stopped. {problem}") from None
+
+
+if __name__ == "__main__":  # the tests import sign_in from this file, and that must start nothing
+    start()

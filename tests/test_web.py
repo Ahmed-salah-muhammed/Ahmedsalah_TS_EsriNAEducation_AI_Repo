@@ -813,13 +813,7 @@ def test_without_the_pair_a_person_signs_in_and_arcgis_confirms_the_name(
     assert ReadOnlyLayer(config.read_url, token).info()["name"] == "trees_view"
 
 
-KEYS = (
-    "GEMINI_API_KEY",
-    "DEEPSEEK_API_KEY",
-    "DEEPSEEK_URL",  # no key, but it says where a key is sent
-    "ARCGIS_CLIENT_ID",
-    "ARCGIS_CLIENT_SECRET",
-)
+KEYS = ("GEMINI_API_KEY", "ARCGIS_CLIENT_ID", "ARCGIS_CLIENT_SECRET")
 PAIR = f"ARCGIS_CLIENT_ID={EDITOR[0]}\nARCGIS_CLIENT_SECRET={EDITOR[1]}\n"
 
 
@@ -841,6 +835,18 @@ def start_web(monkeypatch, settings, folder, env=None, terminal=()):
     return started
 
 
+def test_a_python_without_the_packages_gets_a_sentence_and_no_traceback(monkeypatch):
+    def another_python():  # what the app met when it was started outside the project's environment
+        raise ImportError("cannot import name 'Client' from 'mcp'")
+
+    monkeypatch.setattr(command, "main", another_python)
+    with pytest.raises(SystemExit) as stopped:
+        command.start()
+    said = str(stopped.value)
+    assert "cannot import name 'Client' from 'mcp'" in said and sys.executable in said
+    assert ".venv" in said and "pip install -r requirements.txt" in said
+
+
 def nobody(prompt):
     raise EOFError
 
@@ -852,9 +858,6 @@ def test_the_keys_come_from_the_env_file_and_from_nowhere_else(
     env = "GEMINI_API_KEY=\n" + PAIR
     ((_, token, reviewer),) = start_web(monkeypatch, config.path, tmp_path, env, left)
     assert reviewer == "reviewer_1" and not brain.has_key()
-    assert (
-        "DEEPSEEK_URL" not in os.environ
-    )  # the terminal cannot say where a key is sent
     assert ReadOnlyLayer(config.read_url, token).info()["name"] == "trees_view"
 
     # A line that is commented out does not let a pair from the terminal in: a person is asked.
@@ -1004,7 +1007,6 @@ def test_the_keys_file_is_never_committed():
 
 def test_the_mcp_server_is_started_without_the_keys(config, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "a-key")
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "a-key")
     monkeypatch.setenv("ARCGIS_CLIENT_SECRET", "a-secret")
     given = mcp_server(config, "the-token").env
     assert set(given) == {
@@ -1185,7 +1187,7 @@ def gemini_with(create, monkeypatch):
     """The brain with the place where the SDK sends its request replaced, so nothing leaves the computer."""
     pytest.importorskip("google.genai.interactions")
     monkeypatch.setenv("GEMINI_API_KEY", "not-a-real-key")
-    left = "GOOGLE_API_KEY DEEPSEEK_API_KEY GEMINI_MODEL GEMINI_FALLBACK_MODEL"
+    left = "GOOGLE_API_KEY GEMINI_MODEL GEMINI_FALLBACK_MODEL"
     for name in (left + " GEMINI_THINKING").split():
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(brain, "PAUSES", (0, 0, 0))  # tries follow without a wait
@@ -1398,208 +1400,36 @@ def test_a_long_answer_that_comes_in_hops_is_put_together(monkeypatch):
     assert [step["type"] for step in reply.steps] == ["model_output", "model_output"]
 
 
-# --- the second maker: DeepSeek ----------------------------------------------
-def deepseek_with(handler, monkeypatch):
-    """The DeepSeek brain with a stand-in where the network is, so nothing leaves the computer."""
-    httpx2 = pytest.importorskip("httpx2")
-    monkeypatch.setenv("DEEPSEEK_API_KEY", "not-a-real-key")
-    for name in "DEEPSEEK_MODEL DEEPSEEK_FALLBACK_MODEL DEEPSEEK_THINKING".split():
+def test_the_env_file_names_the_models(monkeypatch):
+    for name in "GEMINI_API_KEY GEMINI_MODEL GEMINI_FALLBACK_MODEL".split():
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(brain, "PAUSES", (0, 0, 0))
-    return brain.DeepSeekBrain(transport=httpx2.MockTransport(handler))
-
-
-def chunk(finish=None, **delta):
-    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
-
-
-def sse(*chunks):
-    """A stream as DeepSeek sends it: a keep-alive line while it waits, one event per chunk, and [DONE] last."""
-    lines = [
-        ": keep-alive",
-        *(f"data: {json.dumps(each)}" for each in chunks),
-        "data: [DONE]",
-    ]
-    return "\n\n".join(lines).encode() + b"\n\n"
-
-
-def test_the_env_file_decides_which_maker_is_asked(monkeypatch):
-    names = "GEMINI_API_KEY DEEPSEEK_API_KEY GEMINI_MODEL GEMINI_FALLBACK_MODEL DEEPSEEK_MODEL DEEPSEEK_FALLBACK_MODEL"
-    for name in names.split():
-        monkeypatch.delenv(name, raising=False)
-    assert not brain.has_key() and brain.maker() == "gemini"
+    assert not brain.has_key()
+    with pytest.raises(brain.BrainError, match="No API key. Put GEMINI_API_KEY"):
+        brain.GeminiBrain()
     monkeypatch.setenv("GEMINI_API_KEY", "not-a-real-key")
+    assert brain.has_key()
     assert (brain.model_name(), brain.fallback_name()) == (FIRST, SECOND)
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-another")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "none")
+    assert (brain.model_name(), brain.fallback_name()) == ("gemini-another", "")
     monkeypatch.setenv(
-        "DEEPSEEK_API_KEY", "not-a-real-key"
-    )  # with both keys, DeepSeek is asked
-    assert (brain.maker(), brain.model_name(), brain.fallback_name()) == (
-        "deepseek",
-        "deepseek-flash",
-        "",
-    )
-    assert isinstance(brain.make(), brain.DeepSeekBrain)
-    monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek-v4-pro")
-    monkeypatch.setenv("DEEPSEEK_FALLBACK_MODEL", "deepseek-flash")
-    assert (brain.model_name(), brain.fallback_name()) == (
-        "deepseek-v4-pro",
-        "deepseek-flash",
-    )
+        "GEMINI_FALLBACK_MODEL", "gemini-another"
+    )  # the same one twice is no second model
+    assert brain.fallback_name() == ""
 
 
-def test_deepseek_is_asked_in_its_own_shape_and_its_stream_is_read(monkeypatch):
-    httpx2 = pytest.importorskip("httpx2")
+def test_a_key_that_is_not_accepted_is_said_at_once(monkeypatch):
     asked = []
-    call = {
-        "index": 0,
-        "id": "f1",
-        "type": "function",
-        "function": {"name": "query_trees", "arguments": ""},
-    }
 
-    def answer(request):
-        asked.append(request)
-        return httpx2.Response(
-            200,
-            content=sse(
-                chunk(role="assistant", content=""),
-                chunk(reasoning_content="Look at "),
-                chunk(reasoning_content="Degla."),
-                chunk(content="Chec"),
-                chunk(content="king."),
-                chunk(tool_calls=[call]),
-                chunk(
-                    tool_calls=[
-                        {"index": 0, "function": {"arguments": '{"district": '}}
-                    ]
-                ),
-                chunk(tool_calls=[{"index": 0, "function": {"arguments": '"Degla"}'}}]),
-                chunk(finish="tool_calls", content=""),
-            ),
-        )
+    async def create(**request):
+        asked.append(request["model"])
+        raise Refusal(401)
 
-    deepseek = deepseek_with(answer, monkeypatch)
-    history = [
-        brain.user_step("Hello"),
-        {"type": "thought", "summary": [{"type": "text", "text": "I need the tool."}]},
-        {
-            "type": "function_call",
-            "id": "f0",
-            "name": "describe_access",
-            "arguments": {},
-        },
-        brain.result_step(
-            Call("f0", "describe_access", {}), '{"can_write": "proposals"}'
-        ),
-    ]
-    schema = {"type": "object", "properties": {"district": {"type": "string"}}}
-    tools = [brain.tool_spec("query_trees", "Find tree records.", schema)]
-
-    async def ask():
-        return [piece async for piece in deepseek.stream(history, tools, "Be brief.")]
-
-    *pieces, (_, reply) = anyio.run(ask)
-    assert pieces == [
-        ("thought", "Look at "),
-        ("thought", "Degla."),
-        ("text", "Chec"),
-        ("text", "king."),
-    ]
-    assert (reply.text, reply.thoughts, reply.model) == (
-        "Checking.",
-        ["Look at Degla."],
-        "deepseek-flash",
-    )
-    assert (reply.calls[0].id, reply.calls[0].name, reply.calls[0].arguments) == (
-        "f1",
-        "query_trees",
-        {"district": "Degla"},
-    )
-    # What is kept for the next request: the thought, the text and the call, in the app's own shape.
-    assert [step["type"] for step in reply.steps] == [
-        "thought",
-        "model_output",
-        "function_call",
-    ]
-
-    request = asked[0]
-    assert str(request.url) == "https://api.deepseek.com/chat/completions"
-    assert request.headers["Authorization"] == "Bearer not-a-real-key"
-    earlier = {
-        "id": "f0",
-        "type": "function",
-        "function": {"name": "describe_access", "arguments": "{}"},
-    }
-    assert json.loads(request.content) == {
-        "model": "deepseek-flash",
-        "stream": True,
-        "reasoning_effort": "low",
-        "messages": [
-            {"role": "system", "content": "Be brief."},
-            {"role": "user", "content": "Hello"},
-            # The thought goes back with the call it led to: DeepSeek refuses a conversation that leaves it out.
-            {
-                "role": "assistant",
-                "content": "",
-                "reasoning_content": "I need the tool.",
-                "tool_calls": [earlier],
-            },
-            {
-                "role": "tool",
-                "tool_call_id": "f0",
-                "content": '{"can_write": "proposals"}',
-            },
-        ],
-        "tools": [
-            {
-                "type": "function",
-                "function": {
-                    "name": "query_trees",
-                    "description": "Find tree records.",
-                    "parameters": schema,
-                },
-            }
-        ],
-    }
-
-
-def test_deepseek_says_when_it_is_busy_and_when_the_key_or_the_balance_is_refused(
-    monkeypatch,
-):
-    httpx2 = pytest.importorskip("httpx2")
-    no = {"error": {"message": "No."}}
-    answers = [
-        httpx2.Response(503, json=no),
-        httpx2.Response(200, content=sse(chunk(content="Hi."))),
-    ]
-    _, wait, *_, (_, reply) = pieces_of(
-        deepseek_with(lambda request: answers.pop(0), monkeypatch)
-    )
-    assert wait == ("wait", "deepseek-flash is busy (503). Trying again.")
-    assert (reply.text, reply.tries) == ("Hi.", 2)
-    # A key from another platform that speaks the same way goes to the address named beside it: https only.
-    seen = []
-
-    def elsewhere(request):
-        seen.append(str(request.url))
-        return httpx2.Response(200, content=sse(chunk(content="Hi.")))
-
-    monkeypatch.setenv("DEEPSEEK_URL", "https://example.invalid/v1/chat/completions")
-    pieces_of(deepseek_with(elsewhere, monkeypatch))
-    assert seen == ["https://example.invalid/v1/chat/completions"]
-    monkeypatch.setenv("DEEPSEEK_URL", "http://example.invalid/v1/chat/completions")
-    with pytest.raises(brain.BrainError, match="must start with https"):
-        deepseek_with(elsewhere, monkeypatch)
-    monkeypatch.delenv("DEEPSEEK_URL")
-    for status, words in (
-        (401, "API key was not accepted, or this app was not"),
-        (402, r"cannot be used \(402\)"),
-    ):
-        refused = deepseek_with(
-            lambda request, status=status: httpx2.Response(status, json=no), monkeypatch
-        )
-        with pytest.raises(brain.BrainError, match=words):
-            pieces_of(refused)
+    with pytest.raises(brain.BrainError, match=r"API key was not accepted \(401\)"):
+        pieces_of(gemini_with(create, monkeypatch))
+    assert asked == [
+        FIRST
+    ]  # no second try and no second model: the key is the same for both
 
 
 class Hesitant(Script):
