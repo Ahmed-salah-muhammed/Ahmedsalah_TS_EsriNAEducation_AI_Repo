@@ -440,7 +440,7 @@ def test_decline_changes_nothing_and_the_model_is_told(config):
     def reviewer(agent, card):
         assert agent.decide(card["id"], False)["status"] == "rejected"
         with pytest.raises(ValueError, match="closed"):  # one card, one answer
-            agent.decide(card["id"], True, evidence="Photo")
+            agent.decide(card["id"], True)
 
     script = Script(
         propose_diameter(),
@@ -467,11 +467,11 @@ def test_decline_changes_nothing_and_the_model_is_told(config):
 
 def test_approve_saves_one_field_and_the_log_says_so(config):
     def reviewer(agent, card):
-        assert card["proposal"]["tree_id"] == "TR-9009" and not card["needs_evidence"]
+        assert card["proposal"]["tree_id"] == "TR-9009" and not card["check_first"]
         assert (
             live(config, "TR-9009", "notes") is None
         )  # nothing is saved before the answer
-        answer = agent.decide(card["id"], True, value=NOTE)
+        answer = agent.decide(card["id"], True)
         assert answer["status"] == "applied" and answer["message"].startswith("Saved.")
 
     script = Script(propose_note(), says("Saved."))
@@ -502,31 +502,21 @@ def test_approve_saves_one_field_and_the_log_says_so(config):
     assert agent.store.broken_log_line() is None
 
 
-def test_measured_field_needs_evidence_and_the_reviewer_can_save_another_value(config):
+def test_a_measured_field_takes_one_approve_and_is_saved_as_proposed(config):
     def reviewer(agent, card):
-        assert card["needs_evidence"]
-        with pytest.raises(ValueError, match="how you checked"):
-            agent.decide(card["id"], True, value="28")
-        with pytest.raises(
-            ValueError, match="empty"
-        ):  # an emptied box is not the agent's value
-            agent.decide(card["id"], True, value=" ", evidence="Measured on site")
-        assert (
-            agent.decide(card["id"], True, value="46.5", evidence="Measured on site")[
-                "status"
-            ]
-            == "applied"
-        )
+        assert card[
+            "check_first"
+        ]  # the card says that the assistant has not seen the tree
+        answer = agent.decide(card["id"], True)  # one yes, and nothing to type
+        assert answer["status"] == "applied"
 
     script = Script(propose_diameter(), says("Done."))
     agent, _ = talk(config, script, reviewer=reviewer)
-    assert live(config, "TR-9005", "diameter_cm") == 46.5
+    assert live(config, "TR-9005", "diameter_cm") == 28
     done = agent.store.proposals("applied")[0]
-    assert (done["proposed_value"], done["final_value"], done["evidence"]) == (
-        28.0,
-        46.5,
-        "Measured on site",
-    )
+    assert (done["proposed_value"], done["final_value"]) == (28.0, 28.0)
+    assert "evidence" not in done  # the queue keeps no note from the reviewer
+    assert ("reviewer_1", "accept", "refused") not in log(agent)
 
 
 def test_record_changed_after_the_proposal_is_not_saved(config):
@@ -534,10 +524,7 @@ def test_record_changed_after_the_proposal_is_not_saved(config):
         EditableLayer(config.edit_url, reader_token()).update(
             {"OBJECTID": 5, "diameter_cm": 55}
         )  # someone else
-        assert (
-            agent.decide(card["id"], True, value="28", evidence="Photo")["status"]
-            == "stale"
-        )
+        assert agent.decide(card["id"], True)["status"] == "stale"
 
     script = Script(propose_diameter(), says("It had changed."))
     agent, _ = talk(config, script, reviewer=reviewer)
@@ -548,7 +535,7 @@ def test_record_changed_after_the_proposal_is_not_saved(config):
 
 def test_a_save_arcgis_refuses_is_logged_and_nothing_changes(config):
     def reviewer(agent, card):
-        assert agent.decide(card["id"], True, value=NOTE)["status"] == "failed"
+        assert agent.decide(card["id"], True)["status"] == "failed"
 
     # These credentials may read the layers, but they were not given the privilege to edit.
     script = Script(propose_note(), says("It failed."))
@@ -579,7 +566,7 @@ def test_a_card_closes_when_the_page_goes_away(config):
                     break
             await stream.aclose()
             with pytest.raises(ValueError, match="closed"):
-                agent.decide(event["id"], True, value=NOTE)
+                agent.decide(event["id"], True)
         return agent
 
     agent = anyio.run(go)
@@ -609,7 +596,7 @@ def test_a_card_nobody_answers_closes_and_changes_nothing(config, monkeypatch):
 
 def approve_note(agent, card):
     assert card["proposal"]["id"] == 1
-    assert agent.decide(card["id"], True, value=NOTE)["status"] == "applied"
+    assert agent.decide(card["id"], True)["status"] == "applied"
 
 
 def test_a_change_asked_for_again_gets_the_card_of_the_proposal_that_waits(
@@ -651,7 +638,7 @@ def test_apply_correction_puts_a_waiting_proposal_in_front_of_the_reviewer_again
 
 def test_the_reviewer_is_asked_once_in_a_turn_and_one_field_waits_once(config):
     def reviewer(agent, card):
-        assert agent.decide(card["id"], True, value=NOTE)["status"] == "failed"
+        assert agent.decide(card["id"], True)["status"] == "failed"
 
     # The save fails, and the model proposes the same again at once: the reviewer is not asked twice.
     script = Script(propose_note(), propose_note(), says("It failed."))
@@ -707,7 +694,7 @@ def test_a_view_for_editors_own_features_is_explained_and_the_owner_can_save(
     strict = Config(path)
 
     def reviewer(agent, card):
-        answer = agent.decide(card["id"], True, value=NOTE)
+        answer = agent.decide(card["id"], True)
         assert answer["status"] == "failed"
         # ArcGIS's own words, then what to do about them.
         assert "No permission to edit the specified feature." in answer["message"]
@@ -761,7 +748,7 @@ def test_a_person_can_sign_in_instead_and_the_log_holds_their_name(config):
     assert name == "reviewer_2" and 3500 < ends - time.time() <= 3600
 
     def reviewer(agent, card):
-        assert agent.decide(card["id"], True, value=NOTE)["status"] == "applied"
+        assert agent.decide(card["id"], True)["status"] == "applied"
 
     script = Script(propose_note(), says("Saved."))
     agent, _ = talk(config, script, reviewer=reviewer, token=token, name=name)
@@ -2145,7 +2132,8 @@ def test_the_whole_round_through_the_web_server(site, config):
         if event["type"] == "approval":
             answer = requests.post(
                 f"{url}/api/approvals/{event['id']}/decision",
-                json={"accept": True, "value": NOTE},
+                # A page answers yes or no and nothing more: a value it sends along is not read.
+                json={"accept": True, "value": "Not what was proposed"},
                 headers=OURS,
                 timeout=30,
             ).json()

@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 
 from .arcgis import ArcGISError, ReadOnlyLayer, hide
-from .trees import NEEDS_EVIDENCE, TreeLayer, clean_value, shown
+from .trees import TreeLayer, clean_value, shown
 
 
 # What the reviewer can do when ArcGIS does not let this sign-in edit. Found by ArcGIS's own words.
@@ -50,31 +50,29 @@ def read_view(config, token):
     return layer
 
 
-def decide(config, store, token, who, proposal, accept, value="", evidence=""):
-    """A person's answer to one waiting proposal. On a yes this saves one field of one record, then checks it.
+def decide(config, store, token, who, proposal, accept):
+    """A person's answer to one waiting proposal: yes or no. On a yes this saves one field of one record, with
+    the value that was proposed, then checks it.
 
-    who: the name the log gives to the decision. proposal: the row from the queue. value: what to save, which
-    the person may have corrected. evidence: how they checked.
+    who: the name the log gives to the decision. proposal: the row from the queue.
     Returns (status, message), where status is rejected, stale, failed or applied.
-    Raises ValueError or ArcGISError when the answer cannot be used as it is, for example when evidence is
-    missing: nothing is saved, and the proposal goes on waiting.
+    Raises ValueError or ArcGISError when the proposal cannot be saved as it stands, for example when two
+    records now share the tree's ID: nothing is saved, and the proposal goes on waiting.
     """
-    evidence = evidence.strip()[:300]
     p = proposal
     number, tree_id, field = p["id"], p["tree_id"], p["field"]
     facts = {"proposal": number, "tree_id": tree_id, "field": field}
 
     if not accept:
-        store.close_proposal(number, "rejected", None, who, evidence)
-        store.log(who, "reject", "ok", **facts, evidence=evidence)
+        store.close_proposal(number, "rejected", None, who)
+        store.log(who, "reject", "ok", **facts)
         return "rejected", f"The reviewer declined proposal {number}. {tree_id} was not changed."
     try:
-        if field in NEEDS_EVIDENCE and len(evidence) < 5:
-            raise ValueError("Say how you checked this, for example 'photo' or 'measured on site'.")
         layer = read_view(config, token)
         trees = layer.read()
         districts = sorted({t["district"] for t in trees if t["district"]})
-        final = clean_value(field, value, districts, datetime.now(layer.zone).date())
+        # The value comes from the queue. It is checked once more, because the day and the districts move on.
+        final = clean_value(field, str(p["proposed_value"]), districts, datetime.now(layer.zone).date())
         # Look again at the live record. Someone may have changed it since the agent read it.
         live = [t for t in trees if t["tree_id"] == tree_id]
         if len(live) != 1:
@@ -86,14 +84,14 @@ def decide(config, store, token, who, proposal, accept, value="", evidence=""):
         store.log(who, "accept", "refused", **facts, message=str(problem))
         raise
     if before != p["current_value"]:
-        store.close_proposal(number, "stale", None, who, evidence)
+        store.close_proposal(number, "stale", None, who)
         store.log(who, "accept", "stopped", **facts, live_value=before, expected=p["current_value"])
         return "stale", f"Not saved. {tree_id} changed after the agent read it: {field} is now {shown(before)}."
 
     # One record, one field. Then read the record again to be sure.
     object_id = live[0]["object_id"]
     facts |= {"before": before, "after": final}
-    store.log(who, "edit", "started", **facts, agent_proposed=p["proposed_value"], evidence=evidence)
+    store.log(who, "edit", "started", **facts)
     try:
         EditableLayer(config.edit_url, token).update(
             {layer.oid: object_id, layer.columns[field]["name"]: layer.to_raw(field, final)})
@@ -110,6 +108,6 @@ def decide(config, store, token, who, proposal, accept, value="", evidence=""):
     except (ArcGISError, ValueError) as problem:
         store.log(who, "edit", "error", **facts, message=str(problem))
         return "failed", f"Not saved, or not confirmed: {problem} Check {tree_id} in the review app."
-    store.close_proposal(number, "applied", final, who, evidence)
+    store.close_proposal(number, "applied", final, who)
     store.log(who, "edit", "ok", **facts)
     return "applied", f"Saved. {tree_id}: {field} changed from {shown(before)} to {final}"

@@ -9,7 +9,7 @@
 //   chart           { id, title, group_by, counted, read_at, rows }   draw these counts as bars
 //   style           { id, color_by, colors, size_by_diameter, label_by }  draw the map's trees this way: only
 //                   what changes. colors comes with a field in color_by: [{ value, color, name, trees, asked }]
-//   approval        { id, needs_evidence, proposal } ask the reviewer: save this proposal?
+//   approval        { id, check_first, proposal }   ask the reviewer: save this proposal, yes or no?
 //   approval_closed { id, message }                 the outcome of that question
 //   text            { part, text }                  a piece of the model's answer (Markdown)
 //   again           { part }                        forget what this part showed: it comes once more
@@ -96,7 +96,7 @@ export async function ask(question, onEvent, stop) {
 }
 
 /**
- * The reviewer's answer to an approval card: { accept, value, evidence }.
+ * The reviewer's answer to an approval card: { accept }, true for Approve and false for Decline.
  * On Approve the server saves the one field and checks it. The answer says what happened.
  */
 export function decide(id, answer) {

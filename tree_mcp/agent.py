@@ -21,7 +21,7 @@ from contextlib import aclosing
 
 from . import brain, colours, editor
 from .store import Store
-from .trees import NEEDS_EVIDENCE, TREE_ID
+from .trees import CHECK_FIRST, TREE_ID
 
 # MCP tools that run without asking. None of them changes the layer.
 RUN_DIRECTLY = {"describe_access", "query_trees", "summarize_trees", "find_suspect_records",
@@ -499,7 +499,7 @@ class Agent:
                        field=proposal["field"], **how)
         try:
             # The card is built from the proposal in the queue, not from what the model says now.
-            yield {"type": "approval", "id": approval.id, "needs_evidence": proposal["field"] in NEEDS_EVIDENCE,
+            yield {"type": "approval", "id": approval.id, "check_first": proposal["field"] in CHECK_FIRST,
                    "proposal": {key: proposal[key] for key in
                                 ("id", "tree_id", "field", "current_value", "proposed_value", "reason")}}
             done, _ = await asyncio.wait({approval.answer}, timeout=WAIT_SECONDS)
@@ -526,16 +526,17 @@ class Agent:
                                                   "and the proposal is still waiting.")["message"]
 
     # --- the reviewer's side ----------------------------------------------
-    def decide(self, approval_id, accept, value="", evidence=""):
-        """The reviewer's answer to a card. The checks and the save are in editor.py, with the server's sign-in.
+    def decide(self, approval_id, accept):
+        """The reviewer's answer to a card: yes or no. The checks and the save are in editor.py, with the
+        server's sign-in.
 
-        A problem the reviewer can fix, such as missing evidence, is raised: the card stays open.
+        When the proposal cannot be saved as it stands, the problem is raised and the card stays open.
         """
         approval = self.approvals.get(approval_id)
         if approval is None or approval.answer.done():
             raise ValueError("This question is closed. Ask the assistant again.")
         status, message = editor.decide(self.config, self.store, self.token, self.reviewer, approval.proposal,
-                                        accept, value, evidence)
+                                        accept)
         return self._close(approval, status, message)
 
     def _close(self, approval, status, message):

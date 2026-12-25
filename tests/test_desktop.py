@@ -45,11 +45,7 @@ PROPOSE_DIAMETER = (
     },
 )
 APPLY = ("apply_correction", {"proposal": 1})
-NO = {"save": False, "evidence": ""}
-
-
-def yes(evidence=""):
-    return {"save": True, "evidence": evidence}
+YES, NO = True, False  # what the window gives back: Save, or Don't save
 
 
 class Window:
@@ -114,7 +110,7 @@ def test_the_desktop_server_adds_one_tool_and_it_takes_a_proposal_number_only(co
         "apply_correction",
     }
     apply = tools["apply_correction"]
-    # Nothing in its input can carry an answer: not a yes, not the evidence, not a value.
+    # Nothing in its input can carry an answer: not a yes, not a value.
     assert list(apply.input_schema["properties"]) == ["proposal"]
     assert (apply.annotations.read_only_hint, apply.annotations.destructive_hint) == (
         False,
@@ -130,7 +126,7 @@ def test_the_desktop_server_adds_one_tool_and_it_takes_a_proposal_number_only(co
 
 
 def test_a_yes_in_the_window_saves_one_field_and_the_log_tells_the_story(config):
-    window = Window(yes())
+    window = Window(YES)
     _, (error, saved) = desk(config, window, PROPOSE_NOTE, APPLY)
     assert not error and saved["status"] == "applied"
     assert saved["message"] == f"Saved. TR-9009: notes changed from empty to {NOTE}"
@@ -144,7 +140,7 @@ def test_a_yes_in_the_window_saves_one_field_and_the_log_tells_the_story(config)
             "current": "empty",
             "proposed": NOTE,
             "reason": WHY,
-            "needs_evidence": False,
+            "check_first": False,
         }
     ]
     assert log(config) == [
@@ -202,19 +198,16 @@ def test_without_an_answer_nothing_is_saved_whatever_the_model_sends(config):
     )
 
 
-def test_a_measured_field_needs_the_reviewers_words_here_too(config):
-    answers = iter([yes(""), yes("Measured on site")])
-    window = Window(lambda question: next(answers))
-    _, (error, text), (again, saved) = desk(
-        config, window, PROPOSE_DIAMETER, APPLY, APPLY
-    )
-    assert error and "Say how you checked" in text and "still waiting" in text
-    assert window.asked[0]["needs_evidence"] is True
-    assert not again and saved["status"] == "applied"
+def test_a_measured_field_takes_one_yes_and_the_window_says_to_check_first(config):
+    window = Window(YES)
+    _, (error, saved) = desk(config, window, PROPOSE_DIAMETER, APPLY)
+    assert not error and saved["status"] == "applied"  # one yes, and nothing to type
+    assert window.asked[0]["check_first"] is True
     assert live(config, "TR-9005", "diameter_cm") == 28
     done = Store(config.database).proposals("applied")[0]
-    assert (done["reviewer"], done["evidence"]) == ("reviewer_1", "Measured on site")
-    assert ("reviewer_1", "accept", "refused") in log(config)
+    assert (done["reviewer"], done["final_value"]) == ("reviewer_1", 28.0)
+    assert "evidence" not in done  # the queue keeps no note from the reviewer
+    assert ("reviewer_1", "accept", "refused") not in log(config)
 
 
 def test_a_record_that_changed_since_the_proposal_is_not_saved(config):
@@ -222,7 +215,7 @@ def test_a_record_that_changed_since_the_proposal_is_not_saved(config):
         EditableLayer(config.edit_url, reader_token()).update(
             {"OBJECTID": 5, "diameter_cm": 55}
         )
-        return yes("Photo")
+        return YES
 
     _, (error, said) = desk(config, Window(someone_else), PROPOSE_DIAMETER, APPLY)
     assert not error and said["status"] == "stale" and "is now 55" in said["message"]
@@ -293,8 +286,8 @@ def test_when_the_client_gives_up_the_window_closes_and_nothing_is_saved(
 
 # --- the window program ------------------------------------------------------
 def test_only_a_clear_answer_from_the_window_program_counts(tmp_path, monkeypatch):
-    assert read_answer(b'{"answer": "save", "evidence": "photo"}\n', 0) == yes("photo")
-    assert read_answer(b'noise\n{"answer": "decline"}\n', 0) == NO
+    assert read_answer(b'{"answer": "save"}\n', 0) is True
+    assert read_answer(b'noise\n{"answer": "decline"}\n', 0) is False
     for output, code in (
         (b"", 1),  # closed without a choice
         (b'{"answer": "save"}', 1),  # it said save, but did not end well
@@ -315,12 +308,14 @@ def test_only_a_clear_answer_from_the_window_program_counts(tmp_path, monkeypatc
 
     # A stand-in for the window program: it gets the question, and none of the server's sign-ins.
     monkeypatch.setenv("ARCGIS_CLIENT_SECRET", "s3cret")
+    # It says save only when the question reached it and none of the keys did.
     told = (
-        "import json, os, sys; q = json.load(sys.stdin); held = sorted(set(os.environ) & "
-        "{'TREE_READ_TOKEN', 'ARCGIS_CLIENT_SECRET', 'ARCGIS_CLIENT_ID', 'GEMINI_API_KEY'}); "
-        "print(json.dumps({'answer': 'save', 'evidence': f\"{q['proposal']} {q['wait']} {held}\"}))"
+        "import json, os, sys; q = json.load(sys.stdin); held = set(os.environ) & "
+        "{'TREE_READ_TOKEN', 'ARCGIS_CLIENT_SECRET', 'ARCGIS_CLIENT_ID', 'GEMINI_API_KEY'}; "
+        "clear = (q['proposal'], q['wait']) == (7, 30) and not held; "
+        "print(json.dumps({'answer': 'save' if clear else 'decline'}))"
     )
-    assert ask(told, wait=30) == yes("7 30 []")
+    assert ask(told, wait=30) is True
     assert ask("import sys; sys.exit(1)") is None
     assert ask('print(\'{"answer": "save"}\'); raise SystemExit(4)') is None
     # No answer in time: the server stops waiting and closes the window program.
@@ -384,28 +379,32 @@ def window():
             pass  # the test closed it
 
 
-def test_the_window_wakes_up_late_and_save_needs_the_reviewers_words(window):
-    asked = window(needs_evidence=True)
+def test_the_window_wakes_up_late_and_one_press_answers_it(window):
+    def parts(shown):
+        return [
+            (part.winfo_class(), str(part.cget("text")))
+            for part in shown.root.winfo_children()
+            if part.winfo_class() != "Frame"  # the frame holds the two buttons
+        ]
+
+    asked = window(check_first=True)
     asked.save()
     asked.decline()
     assert asked.answer is None  # at first the buttons are asleep
     assert str(asked.no["state"]) == str(asked.yes["state"]) == "disabled"
+    # There is nothing to type in: the window is words and its two buttons.
+    assert {kind for kind, _ in parts(asked)} == {"Label"}
+    assert any("has not seen this tree" in words for _, words in parts(asked))
     asked.arm()
-    assert (str(asked.no["state"]), str(asked.yes["state"])) == ("normal", "disabled")
+    assert str(asked.no["state"]) == str(asked.yes["state"]) == "normal"
     asked.yes.invoke()
-    assert asked.answer is None  # not a word about how it was checked
-    asked.evidence.set("ok")
-    assert str(asked.yes["state"]) == "disabled"  # too short to say anything
-    asked.evidence.set("  measured on site  ")
-    assert str(asked.yes["state"]) == "normal"
-    asked.yes.invoke()
-    assert asked.answer == {"answer": "save", "evidence": "measured on site"}
+    assert asked.answer == {"answer": "save"}
 
-    note = window(needs_evidence=False, field="notes")
+    note = window(field="notes")
+    assert not any("has not seen this tree" in words for _, words in parts(note))
     note.arm()
-    assert str(note.yes["state"]) == "normal"  # a note needs no evidence
     note.no.invoke()
-    assert note.answer == {"answer": "decline", "evidence": ""}
+    assert note.answer == {"answer": "decline"}
 
     closed = window()
     closed.arm()

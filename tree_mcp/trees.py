@@ -13,8 +13,8 @@ CHOICES = {
 }
 REQUIRED_FIELDS = ("tree_id", "species", "diameter_cm", "condition", "hazard", "district", "survey_date")
 OPTIONAL_FIELDS = ("hazard_details", "notes")
-# The agent cannot judge these from the record, so the reviewer must say how they checked.
-NEEDS_EVIDENCE = {"diameter_cm", "species", "condition", "hazard"}
+# The agent cannot judge these from the record. The reviewer is told to look at the tree before they answer.
+CHECK_FIRST = {"diameter_cm", "species", "condition", "hazard"}
 TEXT_LIMIT = 255
 EDIT_WORDS = {"create", "update", "delete", "editing"}
 

@@ -194,8 +194,8 @@ def build_app(config, agent, key=None, webmap=None):
             return refused
         body = await request.json()
         try:
-            return JSONResponse(agent.decide(request.path_params["id"], body.get("accept") is True,
-                                             str(body.get("value") or ""), str(body.get("evidence") or "")))
+            # The answer is yes or no. Nothing else a page sends is read: what is saved is the proposal's value.
+            return JSONResponse(agent.decide(request.path_params["id"], body.get("accept") is True))
         except (ValueError, ArcGISError) as problem:
             return JSONResponse({"error": str(problem)}, 400)
 

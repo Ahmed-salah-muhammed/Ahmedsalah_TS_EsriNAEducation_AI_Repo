@@ -9,7 +9,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS proposals (
     id INTEGER PRIMARY KEY, created_at TEXT, tree_id TEXT, field TEXT, current_value TEXT,
     proposed_value TEXT, reason TEXT, status TEXT DEFAULT 'pending',
-    final_value TEXT, reviewer TEXT, evidence TEXT, decided_at TEXT);
+    final_value TEXT, reviewer TEXT, decided_at TEXT);
 CREATE TABLE IF NOT EXISTS log (
     id INTEGER PRIMARY KEY, at TEXT, actor TEXT, action TEXT, outcome TEXT, details TEXT,
     previous_hash TEXT, hash TEXT);
@@ -104,13 +104,13 @@ class Store:
                 [now(), tree_id, field, json.dumps(current), json.dumps(proposed), reason])
             return cursor.lastrowid, True
 
-    def close_proposal(self, number, status, final, reviewer, evidence):
+    def close_proposal(self, number, status, final, reviewer):
         """Record a person's decision on a pending proposal. False means it was no longer pending."""
         with self.connect() as db:
             changed = db.execute(
-                "UPDATE proposals SET status=?, final_value=?, reviewer=?, evidence=?, decided_at=?"
+                "UPDATE proposals SET status=?, final_value=?, reviewer=?, decided_at=?"
                 " WHERE id=? AND status='pending'",
-                [status, json.dumps(final) if final is not None else None, reviewer, evidence, now(), number])
+                [status, json.dumps(final) if final is not None else None, reviewer, now(), number])
             return changed.rowcount == 1
 
     def proposals(self, status=None):

@@ -5,7 +5,7 @@
 // A step is a thought ({ kind: "thought", part, text }) or a tool call ({ kind: "tool", id, name, arguments, result,
 // failed }). texts holds the answer in the order the model wrote it: [{ part, text }]. Both grow while the model writes.
 // now says in a few words what the model is doing. started and ended are moments in milliseconds.
-// A card is an approval question ({ id, needsEvidence, proposal, closed }); "closed" holds the outcome once logged.
+// A card is an approval question ({ id, checkFirst, proposal, closed }); "closed" holds the outcome once logged.
 // A chart is what the server counted for show_chart: { id, title, group_by, counted, read_at, rows }.
 // A legend is the colours the server gave the map for style_map: { id, color_by, colors }.
 //
@@ -179,7 +179,7 @@ export default function Chat({ status, onShow, onStyle, onSaved }) {
         setAbout(false); // a card is waiting: it must be seen
         return change((t) => ({
           ...t,
-          cards: [...t.cards, { id: event.id, needsEvidence: event.needs_evidence, proposal: event.proposal }],
+          cards: [...t.cards, { id: event.id, checkFirst: event.check_first, proposal: event.proposal }],
         }));
       case "approval_closed":
         onSaved();

@@ -28,7 +28,7 @@ from .config import ROOT
 from .editor import decide
 from .server import build_server
 from .store import Store
-from .trees import NEEDS_EVIDENCE, shown
+from .trees import CHECK_FIRST, shown
 
 HOURS = 8    # how long one sign-in lasts. The server gets a new one by itself.
 WAIT = 180   # seconds the window waits for the reviewer
@@ -76,20 +76,21 @@ class SignIn:
 
 
 def read_answer(output, code):
-    """What the window program said. Only a clear answer counts: anything else is no answer."""
+    """What the window program said: True for Save, False for Don't save. Only a clear answer counts: anything
+    else is None, no answer."""
     try:
         said = json.loads(output.decode("utf-8").strip().splitlines()[-1])
     except (ValueError, IndexError, UnicodeDecodeError):
         return None
     if code != 0 or not isinstance(said, dict) or said.get("answer") not in ("save", "decline"):
         return None
-    return {"save": said["answer"] == "save", "evidence": str(said.get("evidence") or "")[:300]}
+    return said["answer"] == "save"
 
 
 async def ask_in_window(question, wait=WAIT, command=None, grace=10):
     """Show the question in a window on this computer and wait for the reviewer.
 
-    Returns {"save": True or False, "evidence": text}. Returns None when there is no answer: the window was
+    Returns True for Save and False for Don't save. Returns None when there is no answer: the window was
     closed or the time ran out. When the client gives up on the call, the window is closed too. The window
     closes itself after `wait` seconds, and `grace` seconds later this stops waiting.
     Raises ToolError when this computer cannot show the window at all.
@@ -146,7 +147,7 @@ def build_desktop_server(config, sign_in, ask=ask_in_window):
             # The window is built from the proposal in the queue, not from what the model says now.
             answer = await ask({"proposal": proposal, "tree_id": tree_id, "field": field,
                                 "current": shown(waiting["current_value"]), "proposed": waiting["proposed_value"],
-                                "reason": waiting["reason"], "needs_evidence": field in NEEDS_EVIDENCE})
+                                "reason": waiting["reason"], "check_first": field in CHECK_FIRST})
         except BaseException:  # the client gave up on the call, or the server is stopping
             store.log("agent", "apply_correction", "no answer", proposal=proposal)
             raise
@@ -157,8 +158,7 @@ def build_desktop_server(config, sign_in, ask=ask_in_window):
             return {"proposal": proposal, "status": "pending", "message": NO_ANSWER}
 
         def answered():
-            return decide(config, store, sign_in(), config.reviewer, waiting, answer["save"],
-                          str(waiting["proposed_value"]), answer["evidence"])
+            return decide(config, store, sign_in(), config.reviewer, waiting, answer)
         try:
             status, message = await anyio.to_thread.run_sync(answered)
         except (ValueError, ArcGISError) as problem:

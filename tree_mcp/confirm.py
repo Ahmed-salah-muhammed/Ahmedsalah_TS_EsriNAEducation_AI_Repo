@@ -18,7 +18,7 @@ except ImportError:  # this Python was installed without tkinter
 
 NO_WINDOW = 3  # how the program ends when this computer cannot show a window
 BLUE, BLUE_PRESSED, BLUE_ASLEEP = "#007ac2", "#00619b", "#a6cfe8"   # Calcite's brand blue
-INK, MUTED, LINE, PAPER = "#151515", "#6a6a6a", "#cacaca", "#ffffff"
+INK, MUTED, PAPER = "#151515", "#6a6a6a", "#ffffff"
 WIDTH = 460         # how wide the text may run, in pixels
 ARMED_AFTER = 800   # milliseconds before the buttons work: a click meant for another window cannot answer
 LONGEST = 400       # characters of one value that are shown
@@ -38,7 +38,6 @@ class Window:
     def __init__(self, question, show=True):
         self.answer = None
         self.armed = False
-        self.needs_evidence = bool(question.get("needs_evidence"))
         root = self.root = tk.Tk()
         if not show:  # the tests press the buttons without putting a window on screen
             root.withdraw()
@@ -70,17 +69,10 @@ class Window:
             words(plain("" if value is None else value), row, strong if name == "Change to" else text,
                   column=1, span=1, space=(3, 3), wrap=WIDTH - 120)
         row = 2 + len(facts)
-        self.evidence = tk.StringVar()
-        self.box = None
-        if self.needs_evidence:
-            words("How did you check this?", row, strong, space=(16, 4))
-            self.box = tk.Entry(root, textvariable=self.evidence, font=text, relief="solid", bd=1,
-                                highlightthickness=1, highlightcolor=BLUE, highlightbackground=LINE)
-            self.box.grid(row=row + 1, column=0, columnspan=2, sticky="we", ipady=4)
-            words("For example: photo, measured on site. The assistant cannot judge this field from the record, "
-                  "so Save needs a few words from you.", row + 2, small, MUTED, space=(4, 0))
-            self.evidence.trace_add("write", lambda *changed: self.ready())
-            row += 3
+        if question.get("check_first"):  # nothing to type: the answer is one of the two buttons
+            words("The assistant has not seen this tree. Check the photo or the site before you save.", row,
+                  space=(16, 0))
+            row += 1
         buttons = tk.Frame(root, bg=PAPER)
         buttons.grid(row=row, column=0, columnspan=2, sticky="e", pady=(20, 0))
         self.no = tk.Button(buttons, text="Don't save", command=self.decline, font=text, fg=INK, bg=PAPER,
@@ -92,8 +84,8 @@ class Window:
         self.yes.pack(side="left")
         words("Nothing is saved unless you press Save. Closing this window leaves the proposal waiting.",
               row + 1, small, MUTED, space=(14, 0))
-        # The keyboard starts in the text box, or nowhere: never on a button, where a stray key could answer.
-        (self.box or root).focus_set()
+        # The keyboard is given to no button, where a stray key could answer.
+        root.focus_set()
         root.after(ARMED_AFTER, self.arm)
         root.after(1000 * int(question.get("wait") or WAIT), self.close)
 
@@ -101,22 +93,16 @@ class Window:
         """The buttons wake up a moment after the window appears."""
         self.armed = True
         self.no.config(state="normal")
-        self.ready()
-
-    def ready(self):
-        """Save works once the buttons are awake and, where it is needed, the reviewer wrote how they checked."""
-        ok = self.armed and (not self.needs_evidence or len(self.evidence.get().strip()) >= 5)
-        self.yes.config(state="normal" if ok else "disabled", bg=BLUE if ok else BLUE_ASLEEP)
-        return ok
+        self.yes.config(state="normal", bg=BLUE)
 
     def save(self):
-        if self.ready():
-            self.answer = {"answer": "save", "evidence": self.evidence.get().strip()[:300]}
+        if self.armed:
+            self.answer = {"answer": "save"}
             self.root.destroy()
 
     def decline(self):
         if self.armed:
-            self.answer = {"answer": "decline", "evidence": self.evidence.get().strip()[:300]}
+            self.answer = {"answer": "decline"}
             self.root.destroy()
 
     def close(self):

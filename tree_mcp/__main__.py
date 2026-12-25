@@ -9,6 +9,7 @@
 import csv
 import getpass
 import os
+import shutil
 import sys
 
 from .arcgis import ArcGISError, ReadOnlyLayer, app_token, signed_in_user, user_token
@@ -111,8 +112,13 @@ def main():
             writer = csv.DictWriter(file, ["id", "at", "actor", "action", "outcome", "details", "previous_hash", "hash"])
             writer.writeheader()
             writer.writerows(rows)
-        for r in rows[-25:]:
-            print(f"{r['id']:>4}  {r['at'][:19]}  {r['actor']:<12} {r['action']:<22} {r['outcome']:<8} {r['details'][:90]}")
+        shown = rows[-25:]
+        # A straight table: the name column fits the longest name, and no line is longer than the terminal.
+        names = max((len(r["actor"]) for r in shown), default=0)
+        room = max(shutil.get_terminal_size((160, 24)).columns - names - 62, 20)
+        for r in shown:
+            print(f"{r['id']:>4}  {r['at'][:19]}  {r['actor']:<{names}} {r['action']:<22} {r['outcome']:<8} "
+                  f"{r['details'][:room]}")
         broken = store.broken_log_line()
         print(f"\n{len(rows)} lines. " + (f"LINE {broken} WAS CHANGED." if broken else "The log is intact.")
               + f" Full copy: {target}")

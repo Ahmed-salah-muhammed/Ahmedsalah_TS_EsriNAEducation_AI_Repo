@@ -54,7 +54,7 @@ Part 4 of the brief asks for the three statements below.
 
 | | Allowed | Not allowed |
 |---|---|---|
-| **Read** | The nine mapped fields, the object ID and the point of each tree. The proposal queue: what was proposed, its status and the value that was saved. | Any other field, such as who created a record. Photos. The reviewer's name and note in the queue. |
+| **Read** | The nine mapped fields, the object ID and the point of each tree. The proposal queue: what was proposed, its status and the value that was saved. | Any other field, such as who created a record. Photos. The reviewer's name in the queue. |
 | **Write** | Proposals and log lines in a local file. | Anything in ArcGIS. |
 
 ### How it is stopped from editing without review
@@ -62,12 +62,14 @@ Part 4 of the brief asks for the three statements below.
 1. **No edit tool.** The model's tools read, propose, ask a person, or change what the page shows.
 2. **No edit code within reach.** The MCP server asks ArcGIS only for the layer's description and `query`. It
    never loads `editor.py`, the only code that sends an edit.
-3. **A person decides.** Each proposal comes to the reviewer as a card, built from the stored proposal. The
-   model cannot answer it. After **Approve**, the server saves one field of one record.
+3. **A person decides.** Each proposal comes to the reviewer as a card, built from the stored proposal, with two
+   answers: **Approve** or **Decline**. The model cannot answer it. After Approve, the server saves the proposed
+   value to one field of one record. For diameter, species, condition and hazard, the card reminds the reviewer
+   that the assistant has not seen the tree.
 4. **The read view is checked** on every read: the programs stop if it accepts edits.
 5. **Every save is checked.** The live record is read again before the save, and nothing is saved if the field
    changed since the proposal. It is read once more after, and the log says `ok` only when the new value is
-   there. For diameter, species, condition and hazard, the reviewer must write how they checked.
+   there.
 6. **The sign-in stays in the server.** It is never sent to the page or to the model. The page's requests for
    your own web map pass through the server, as reads only.
 
@@ -166,8 +168,8 @@ Claude Desktop under Settings > Developer > Edit Config, then restart Claude Des
 
 No key goes in that file. The server signs in by itself, as the app, with the two `ARCGIS_` lines of `.env`.
 
-The extra tool, `apply_correction`, takes a proposal number and nothing else, so the model cannot pass in a yes,
-a value or the evidence. The server opens a window of its own on your screen, built from the stored proposal:
+The extra tool, `apply_correction`, takes a proposal number and nothing else, so the model cannot pass in a yes
+or a value. The server opens a window of its own on your screen, built from the stored proposal:
 **Save**, **Don't save**, or close it to leave the proposal waiting. The question comes from the server and not
 from the chat, so nothing in the conversation can answer it, and "always allow" in the client cannot switch it
 off. The same checks run around the save.
@@ -175,7 +177,7 @@ off. The same checks run around the save.
 ## What leaves your computer
 
 - Your questions and the tool answers go to the model's maker: Google, DeepSeek, or Anthropic from Claude
-  Desktop. They hold tree records and the proposal queue without the reviewer's name or note, and never the
+  Desktop. They hold tree records and the proposal queue without the reviewer's name, and never the
   ArcGIS sign-in or the keys. On the free tier of the Gemini API, Google's terms let it use the content to
   improve its products, so read your provider's terms before you use real data.
 - The microphone uses the browser's speech recognition, and some browsers send the sound to their maker's

@@ -111,7 +111,7 @@ def build_server(config, sign_in=reader_token, desktop=False):
             "can_read": sorted(layer.columns) + ["object_id", "location"],
             "can_also_read": "The queue of proposals: what was proposed, its status and the value that was saved.",
             "cannot_read": "Any other field, including who created or edited a record, and the photos. "
-                           "Not the reviewer's name or note in the queue either.",
+                           "Not the reviewer's name in the queue either.",
             "can_write": "A local queue of proposals. Nothing in ArcGIS.",
             "who_edits": "The reviewer. apply_correction opens a window on their screen, and the server saves "
                          "one proposal at a time, only after they press Save there." if desktop else
@@ -212,7 +212,7 @@ def build_server(config, sign_in=reader_token, desktop=False):
     @mcp.tool(annotations=READS)
     def list_proposals(status: Literal["pending", "applied", "rejected", "stale"] | None = None) -> dict:
         """Show proposals and what became of each: pending, applied, rejected or stale."""
-        # The reviewer's name and note stay in the queue. The agent gets only these columns.
+        # The reviewer's name stays in the queue. The agent gets only these columns.
         return {"proposals": [{key: p[key] for key in QUEUE_COLUMNS} for p in store.proposals(status)]}
 
     return mcp
