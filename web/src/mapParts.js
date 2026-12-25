@@ -2,6 +2,7 @@
 // pop-up that writes every value as text.
 // The two maps are the built-in one (TreeMap.jsx) and the reviewer's own web map (OwnMap.jsx).
 import { useEffect, useRef } from "react";
+import Extent from "@arcgis/core/geometry/Extent";
 
 // The built-in map's own style colours the trees by condition: green, yellow, orange, dark grey. They are the
 // server's usual colours for condition (tree_mcp/colours.py), so this map and a list in the chat agree.
@@ -142,6 +143,35 @@ export function plainPopup(layer, titleField) {
     content: ({ graphic }) =>
       plainTable(fields.map((field) => [field.alias || field.name, said(field, graphic.attributes?.[field.name])])),
   };
+}
+
+/** The box around every record of a layer, in the map's own coordinates. null when the layer has none. */
+export async function boxAround(layer, view) {
+  const found = await layer.queryFeatures({
+    where: "1=1",
+    outFields: [layer.objectIdField],
+    returnGeometry: true,
+    outSpatialReference: view.spatialReference,
+  });
+  let box = null;
+  for (const { geometry } of found.features) {
+    if (!geometry) continue;
+    const { x, y, spatialReference } = geometry;
+    const one = geometry.extent ?? new Extent({ xmin: x, ymin: y, xmax: x, ymax: y, spatialReference });
+    box = box ? box.union(one) : one.clone();
+  }
+  return box;
+}
+
+/**
+ * Open the map on a box: with some room around it, at once and without a flight. That place is also where
+ * the Home button returns to. A box with no size is one tree: it is shown at street level.
+ * home: the map's Home button.
+ */
+export async function openOn(view, box, home) {
+  const target = box.width || box.height ? box.clone().expand(1.3) : { target: box.center, zoom: 17 };
+  await view.goTo(target, { animate: false });
+  if (home) home.viewpoint = view.viewpoint.clone();
 }
 
 /**

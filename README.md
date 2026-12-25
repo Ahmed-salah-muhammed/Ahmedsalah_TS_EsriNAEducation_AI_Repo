@@ -22,7 +22,8 @@ Gemini or DeepSeek
 - **Proposes, never edits.** Each correction is a card that you approve or decline.
 - **Keeps you moving.** The question box offers a next question, which Tab takes, and the up arrow brings back
   your last one. Every table in the chat downloads as an Excel file.
-- **Also** works on your own web map, and from Claude Desktop.
+- **Also** works on your own web map, on a narrow screen (the chat then sits under the map), and from
+  Claude Desktop.
 
 Try: "Which records look wrong, and why?" or "Colour the map by condition: good green, poor red".
 
@@ -187,7 +188,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-85 tests run against a mock of the ArcGIS REST API, so they never touch the real layers, the real keys or `.env`.
+96 tests run against a mock of the ArcGIS REST API, so they never touch the real layers, the real keys or `.env`.
 
 ## Project layout
 

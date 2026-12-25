@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import * as reactiveUtils from "@arcgis/core/core/reactiveUtils";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import { getTrees } from "./api";
-import { drawing, labels, plainTable, plainTitle, usePointing } from "./mapParts";
+import { drawing, labels, openOn, plainTable, plainTitle, usePointing } from "./mapParts";
 
 // What the server sends for each tree, under the names in the brief. Only the diameter is a number.
 const NAMES = ["tree_id", "species", "diameter_cm", "condition", "hazard", "district", "survey_date", "hazard_details", "notes"];
@@ -69,7 +69,8 @@ export default function TreeMap({ shown, version, style, note }) {
   const [layer, setLayer] = useState(null);
   const [problem, setProblem] = useState("");
   const now = useRef({ style, records: [] }); // the style in use, and the trees of the layer on the map
-  const fitted = useRef(false); // the map has zoomed to all trees once
+  const fitted = useRef(false); // the map has opened on all trees once
+  const home = useRef(null); // the Home button
   const highlight = usePointing(view, layer, "tree_id", shown);
 
   // Ask the server for the trees and draw them: once the map is ready, and again when the version goes up.
@@ -93,7 +94,7 @@ export default function TreeMap({ shown, version, style, note }) {
       setProblem("");
       if (!fitted.current && trees.fullExtent) {
         fitted.current = true;
-        void view.goTo(trees.fullExtent.clone().expand(1.3)).catch(() => undefined);
+        void openOn(view, trees.fullExtent, home.current).catch(() => undefined);
       }
     })().catch((error) => {
       if (cancelled) return; // a newer read took over: its layer is the one that counts
@@ -138,7 +139,7 @@ export default function TreeMap({ shown, version, style, note }) {
         onarcgisViewReadyChange={(event) => setView(event.target.view)}
       >
         <arcgis-zoom slot="top-left" />
-        <arcgis-home slot="top-left" />
+        <arcgis-home slot="top-left" ref={home} />
         <arcgis-expand slot="top-left" expandTooltip="Legend" group="map-tools">
           <arcgis-legend />
         </arcgis-expand>

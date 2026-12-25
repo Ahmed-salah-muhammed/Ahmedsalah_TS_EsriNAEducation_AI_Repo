@@ -26,6 +26,15 @@ body,
   margin: 0;
 }
 
+/* On a phone the browser's own bars come and go: the page is as high as what is left for it. */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
 body {
   font-family: var(--calcite-font-family);
   color: var(--calcite-color-text-1);
@@ -300,6 +309,26 @@ body {
 .approval__buttons {
   display: flex;
   gap: var(--calcite-spacing-sm);
+}
+
+/* --- a narrow screen ---------------------------------------------------- */
+/* The chat is under the map (App.jsx puts it there, with the same words for "narrow"). It takes a little
+   more than half of the height, and its upper edge can be dragged. */
+@media (max-width: 900px) and (orientation: portrait), (max-width: 560px) {
+  calcite-shell-panel {
+    --calcite-shell-panel-height: 58dvh;
+    --calcite-shell-panel-min-height: 30dvh;
+    --calcite-shell-panel-max-height: 88dvh;
+  }
+
+  .chat {
+    gap: var(--calcite-spacing-sm);
+    padding: var(--calcite-spacing-sm);
+  }
+
+  .bubble {
+    max-width: 100%;
+  }
 }
 
 /* --- question box ------------------------------------------------------- */

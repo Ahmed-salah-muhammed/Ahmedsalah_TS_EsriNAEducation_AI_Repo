@@ -29,6 +29,8 @@ const STARTERS = [
 // Speech to text is the browser's own. Chrome and Edge have it.
 const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 const KEPT = 50; // the questions the up arrow can bring back
+// A phone or a tablet has no Tab key: there the button that takes the suggested question says what a tap does.
+const TOUCH = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 const QUESTIONS = "tree-agent-questions"; // where this tab keeps them, so a reload does not lose them
 const QUIET = 3000; // the microphone goes off after this many milliseconds without a word
 const START = 8000; // and it waits this long for the first word
@@ -468,15 +470,15 @@ export default function Chat({ status, onShow, onStyle, onSaved }) {
               <button
                 type="button"
                 className="entry__take"
-                aria-label="Tab: use the suggested question"
-                title="Tab takes the suggested question"
+                aria-label={TOUCH ? "Use the suggested question" : "Tab: use the suggested question"}
+                title={TOUCH ? "Use the suggested question" : "Tab takes the suggested question"}
                 onMouseDown={(event) => event.preventDefault()} // the keyboard stays where it is
                 onClick={() => {
                   write(next);
                   focusBox();
                 }}
               >
-                Tab
+                {TOUCH ? "Use" : "Tab"}
               </button>
             )}
           </div>

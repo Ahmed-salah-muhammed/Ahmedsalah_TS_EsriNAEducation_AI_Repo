@@ -1,9 +1,26 @@
-// The page: a header, the map, and the chat panel beside it.
+// The page: a header, the map, and the chat panel beside it. On a narrow screen, such as a phone held upright,
+// the chat sits under the map.
 import { useEffect, useState } from "react";
 import Chat from "./Chat";
 import OwnMap from "./OwnMap";
 import TreeMap from "./TreeMap";
 import { getStatus } from "./api";
+
+// A narrow screen: upright and up to 900 pixels wide, or up to 560 wide however it is held. The same words are
+// in app.css, where the height of the chat is set.
+const NARROW = "(max-width: 900px) and (orientation: portrait), (max-width: 560px)";
+
+/** Is the screen narrow now? Follows the window when it is resized or the phone is turned. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const screen = window.matchMedia(NARROW);
+    const changed = () => setNarrow(screen.matches);
+    screen.addEventListener("change", changed);
+    return () => screen.removeEventListener("change", changed);
+  }, []);
+  return narrow;
+}
 
 export default function App() {
   const [status, setStatus] = useState(null); // what GET /api/status answers
@@ -15,6 +32,7 @@ export default function App() {
   const [mapProblem, setMapProblem] = useState(""); // why the reviewer's own web map cannot be drawn
   // Goes up when a card is answered or the assistant points at trees, so the map asks for the trees again.
   const [version, setVersion] = useState(0);
+  const narrow = useNarrow();
 
   useEffect(() => {
     getStatus().then(setStatus, (error) =>
@@ -49,7 +67,15 @@ export default function App() {
         ) : (
           <TreeMap shown={shown} version={version} style={style} note={mapProblem || status.map_problem} />
         )}
-        <calcite-shell-panel slot="panel-end" position="end" widthScale="l" resizable>
+        {/* The same panel in another place of the shell, so the conversation stays when the screen changes. */}
+        <calcite-shell-panel
+          slot={narrow ? "panel-bottom" : "panel-end"}
+          position="end"
+          layout={narrow ? "horizontal" : "vertical"}
+          widthScale="l"
+          heightScale="l"
+          resizable
+        >
           <Chat
             status={status}
             onShow={(ids) => {

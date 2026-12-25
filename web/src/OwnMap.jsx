@@ -2,13 +2,14 @@
 // read the web map and hands over its description, and the map component asks for the private layers through
 // the server (/api/arcgis/...), which passes on the description of a layer and query, and nothing else.
 // The chat moves this map, restyles its tree layer and, after a save, makes it read the trees again.
+// The map opens on the trees, wherever the web map was saved.
 // The basemap and the symbols are the web map's own. The pop-up of a layer that is read through the server
 // is the app's: a plain table, because the web map's own pop-up would read a crew's text as HTML.
 import { useEffect, useRef, useState } from "react";
 import WebMap from "@arcgis/core/WebMap";
 import * as urlUtils from "@arcgis/core/core/urlUtils";
 import { getWebMap } from "./api";
-import { drawing, labels, plainPopup, sizeByDiameter, usePointing } from "./mapParts";
+import { boxAround, drawing, labels, openOn, plainPopup, sizeByDiameter, usePointing } from "./mapParts";
 
 /** The values of a field: from its list of choices when it has one, from the layer's records when it has none. */
 async function valuesOf(layer, field) {
@@ -34,6 +35,8 @@ export default function OwnMap({ own, shown, version, style, onProblem }) {
   const [view, setView] = useState(null);
   const [trees, setTrees] = useState(null); // the web map's layer that holds the trees
   const original = useRef(null); // that layer's own style, to go back to
+  const home = useRef(null); // the Home button
+  const fitted = useRef(false); // the map has opened on the trees once
   usePointing(view, trees, own.fields.tree_id, shown);
 
   // Get the web map's description from the server, and send the map component's requests for the private
@@ -76,6 +79,12 @@ export default function OwnMap({ own, shown, version, style, onProblem }) {
       }
       original.current = { renderer: found.renderer, labels: found.labelingInfo, labelled: found.labelsVisible };
       setTrees(found);
+      // A web map opens where it was saved, which may be far out. The page opens on the trees, once.
+      if (!fitted.current) {
+        fitted.current = true;
+        const box = await boxAround(found, view).catch(() => null);
+        if (box && !cancelled) await openOn(view, box, home.current).catch(() => undefined);
+      }
     })();
     return () => {
       cancelled = true;
@@ -123,7 +132,7 @@ export default function OwnMap({ own, shown, version, style, onProblem }) {
           onarcgisLoadError={() => onProblem("The map component could not draw it.")}
         >
           <arcgis-zoom slot="top-left" />
-          <arcgis-home slot="top-left" />
+          <arcgis-home slot="top-left" ref={home} />
           <arcgis-expand slot="top-left" expandTooltip="Legend" group="map-tools">
             <arcgis-legend />
           </arcgis-expand>
